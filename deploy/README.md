@@ -22,6 +22,12 @@ web app (see the plan) replaces it.
 - `gcloud` signed in as an owner of `root-logic-456318-q3` (`gcloud auth login`), with billing enabled on the project.
 - The artist's Anthropic API key, and a password to give them.
 
+Commands that run on the VM from your machine use `gcloud compute ssh ... --command="..."`
+with double quotes. The `-- '...'` form fails in Windows PowerShell and cmd, which
+drop the `--` or split single-quoted text into separate arguments. If a command
+still fails, run `gcloud compute ssh muse --zone us-east1-b` and paste the part
+inside the quotes on the VM.
+
 ## 1. Create the VM
 
 ```bash
@@ -87,17 +93,13 @@ From your machine, copy the secrets (never commit them):
 ```bash
 cp deploy/muse.env.example muse.env   # fill in the key, password, artist name
 gcloud compute scp muse.env path/to/web-client.json muse:~ --zone us-east1-b
-gcloud compute ssh muse --zone us-east1-b -- '
-  sudo install -m 600 ~/muse.env /opt/muse/deploy/muse.env &&
-  sudo install -m 600 -o 1000 -g 1000 ~/web-client.json /var/lib/muse/credentials.json &&
-  printf "MUSE_DOMAIN=app.<your-domain>\nMUSE_SITE_DOMAIN=<your-domain>\n" | sudo tee /opt/muse/deploy/.env &&
-  rm ~/muse.env ~/web-client.json'
+gcloud compute ssh muse --zone us-east1-b --command="sudo install -m 600 ~/muse.env /opt/muse/deploy/muse.env && sudo install -m 600 -o 1000 -g 1000 ~/web-client.json /var/lib/muse/credentials.json && printf 'MUSE_DOMAIN=app.<your-domain>\nMUSE_SITE_DOMAIN=<your-domain>\n' | sudo tee /opt/muse/deploy/.env && rm ~/muse.env ~/web-client.json"
 ```
 
 ## 5. Start it
 
 ```bash
-gcloud compute ssh muse --zone us-east1-b -- 'cd /opt/muse/deploy && sudo docker compose up -d --build'
+gcloud compute ssh muse --zone us-east1-b --command="cd /opt/muse/deploy && sudo docker compose up -d --build"
 ```
 
 Open `https://app.<your-domain>`, enter the password, click **Connect Google**
@@ -112,9 +114,7 @@ which clears on refresh; Google sign-in and Settings are off; the password
 still gates everything. Nothing in `/var/lib/muse` is read or changed.
 
 ```bash
-gcloud compute ssh muse --zone us-east1-b -- 'cd /opt/muse/deploy &&
-  sudo git -C /opt/muse pull &&
-  sudo docker compose -f docker-compose.yml -f docker-compose.tester.yml up -d --build'
+gcloud compute ssh muse --zone us-east1-b --command="cd /opt/muse/deploy && sudo git -C /opt/muse pull && sudo docker compose -f docker-compose.yml -f docker-compose.tester.yml up -d --build"
 ```
 
 Every tester message uses the API key in `muse.env`. To go back to the
